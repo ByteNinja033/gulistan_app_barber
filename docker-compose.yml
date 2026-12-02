@@ -1,0 +1,36 @@
+# Everything runs in containers: no Node.js, no PostgreSQL install on your PC. Only Docker Desktop.
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: gulistan
+      POSTGRES_PASSWORD: gulistan_local_pw
+      POSTGRES_DB: gulistan
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gulistan"]
+      interval: 3s
+      retries: 20
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://gulistan:gulistan_local_pw@db:5432/gulistan
+    ports:
+      - "3000:3000"
+
+  # Optional: gives a public https:// address for Telegram. Start with:  docker compose --profile tunnel up
+  tunnel:
+    profiles: ["tunnel"]
+    image: cloudflare/cloudflared:latest
+    command: tunnel --no-autoupdate --url http://app:3000
+    depends_on: [app]
+
+volumes:
+  dbdata:
